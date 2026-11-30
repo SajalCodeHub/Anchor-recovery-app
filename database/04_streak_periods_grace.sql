@@ -18,6 +18,12 @@ WITH RECURSIVE ordered_checkins AS (
             ORDER BY dc.checkin_date
         ) AS rn
     FROM public.daily_checkins dc
+    JOIN public.recovery_goals rg
+        ON rg.goal_id = dc.goal_id
+    JOIN public.profiles p
+        ON p.id = rg.user_id
+    WHERE dc.checkin_date <=
+        (CURRENT_TIMESTAMP AT TIME ZONE p.timezone)::date
 ),
 streak_walk AS (
     SELECT
