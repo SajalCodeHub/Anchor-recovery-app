@@ -12,11 +12,12 @@ WITH (security_invoker = true)
 AS
 WITH goal_dates AS (
     SELECT
-        goal_id,
-        goal_name,
-        (CURRENT_TIMESTAMP AT TIME ZONE time_zone)::date
+        rg.goal_id,
+        rg.goal_name,
+        (CURRENT_TIMESTAMP AT TIME ZONE p.timezone)::date
             AS local_today
-    FROM public.recovery_goals
+    FROM public.recovery_goals rg
+    JOIN public.profiles p ON p.id = rg.user_id
 )
 SELECT
     g.goal_id,
