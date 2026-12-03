@@ -5,7 +5,7 @@
 **Database:** PostgreSQL 17  
 **Development Environment:** pgAdmin 4, VS Code  
 **Local Database:** `anchor_streak_dev`  
-**Status:** Initial database implementation completed; integration and further validation pending.
+**Status:** SQL and frontend implementation completed on Role 2 branch; final integration and runtime validation pending.
 
 ## 1. My Responsibilities
 
@@ -30,11 +30,10 @@ Created `public.recovery_goals` with the following fields:
 - `user_id` — references the user account.
 - `goal_name` — recovery goal name.
 - `start_date` — starting date of the goal.
-- `time_zone` — time zone used for date calculations.
 - `is_active` — indicates whether the goal is active.
 - `created_at` — timestamp of creation.
 
-Implemented a primary key, foreign key to `auth.users(id)`, a validation rule preventing blank goal names, and an index on `user_id`.
+Implemented a primary key, foreign key to `public.profiles(id)` in the updated repository schema, a validation rule preventing blank goal names, and an index on `user_id`. The shared Supabase foreign key still references `auth.users(id)` pending coordinated migration.
 
 ### Daily Check-ins Table
 
@@ -89,7 +88,7 @@ The current design allows one missing check-in day during a streak.
 
 ### Decision 2: Time-Zone-Aware Daily Tracking
 
-Each recovery goal stores its own time zone. The streak statistics view uses that value to determine the local current date.
+The agreed design stores one time zone per user in `public.profiles.timezone`. The streak statistics view uses the profile time zone to determine the local current date.
 
 **Reason:** Users in different locations may have different calendar dates at the same moment. A check-in should be evaluated according to the appropriate local date.
 
@@ -158,17 +157,23 @@ The revised materialized summary also returned a longest streak of 2 for both go
 
 ## 5. SQL Files
 
-The current Role 2 implementation includes:
+The updated Role 2 implementation uses the following numbered SQL files:
 
-1. `recovery_goals.sql`
-2. `daily_checkins.sql`
-3. `streak_periods_grace.sql`
-4. `streak_stats.sql`
-5. `streak_summary.sql`
+- `database/02_recovery_goals.sql`
+- `database/03_daily_checkins.sql`
+- `database/04_streak_periods_grace.sql`
+- `database/05_streak_stats.sql`
+- `database/06_streak_summary.sql`
+- `database/07_role2_security.sql`
 
-The scripts depend on an existing `auth.users` table and should be applied in the listed order in a compatible database.
+The repository schema references `public.profiles(id)` and uses
+`profiles.timezone` for local-date calculations. The grace-period view
+filters future-dated check-ins. The SQL views use security-invoker
+behavior, and the Role 2 tables have RLS policies.
 
-The SQL files have been prepared for team review. Some recent revisions in the repository have not yet been revalidated against the shared team environment.
+An `updated_at` trigger was added locally to
+`03_daily_checkins.sql` on December 3, 2026. It has not yet
+been deployed to the shared Supabase database.
 
 ## 6. Remaining Work
 
@@ -198,3 +203,57 @@ Do not assume that the SQL files alone provide authentication, API endpoints, au
 The initial Role 2 database schema and streak calculation components have been implemented, documented, and tested using sample records.
 
 The next priorities are agreeing on the proposed design decisions, reviewing remaining edge cases, integrating with the other modules, and completing team review before merging.
+
+## 9. December 3, 2026 — Integration Update
+
+### Frontend
+
+- Implemented and pushed `DailyCheckInPage.jsx` and
+  `StreakDashboardPage.jsx` in PR #3.
+- Connected both pages locally to Kenny's Dashboard entry in
+  `src/features.jsx`; this integration is not yet merged or
+  runtime-tested.
+- Added local Recovery Goal creation and loading of existing
+  daily check-in values for editing.
+- Updated check-in submission to recalculate the date using
+  `profiles.timezone` immediately before saving.
+- A Vite build completed successfully, but runtime integration
+  still needs validation.
+
+### Shared Supabase inspection
+
+- Confirmed `profiles.timezone` exists.
+- Confirmed `daily_checkins.updated_at` exists.
+- Confirmed the existing `recovery_goals` foreign key still
+  references `auth.users`, not `public.profiles`.
+- Confirmed the legacy `recovery_goals.time_zone` column remains.
+- Checked for goals without corresponding profiles: result 0.
+- Did not perform the migration because Kenny's PR #4 was
+  still open; Sajal requested integration after PR #4 merges.
+
+### Team coordination
+
+- Role 3 confirmed the current PR #3 schema is suitable for
+  integration and will obtain stress analytics from Journal.
+- Assan confirmed his Panic Button uses `streak_stats`,
+  `profiles.timezone`, and the security-invoker configuration.
+- Assan's Redis cache refreshes automatically within 10 minutes.
+  Direct `/streak-cache` calls are optional and were not added.
+- No direct Role 3 reference to `streak_summary` was found in
+  the checked SQL/JavaScript files. The live dashboard reads
+  `streak_stats`; the materialized-view refresh strategy still
+  needs explicit team agreement if that view will be consumed.
+
+### Remaining work
+
+- Coordinate and validate the shared Supabase schema migration
+  after PR #4 is merged.
+- Apply the new `updated_at` trigger to the shared database
+  as part of the approved migration.
+- Complete integration with Kenny's final App Shell.
+- Perform a focused runtime test of goal creation, check-in
+  save/edit, streak display, and access permissions.
+- Review and merge PR #3 after the required integration checks.
+
+Prior historical test results remain documented above; they
+should not be presented as new December 3 runtime tests.

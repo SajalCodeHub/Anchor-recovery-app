@@ -19,12 +19,16 @@ function getLocalDate(timezone) {
 
 export default function DailyCheckInPage() {
   const [goals, setGoals] = useState([])
+  const [goalName, setGoalName] = useState('')
+  const [creatingGoal, setCreatingGoal] = useState(false)
   const [selectedGoal, setSelectedGoal] = useState('')
   const [status, setStatus] = useState('success')
   const [urgeLevel, setUrgeLevel] = useState('')
   const [today, setToday] = useState('')
+  const [timezone, setTimezone] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [loadingCheckin, setLoadingCheckin] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
 
@@ -63,6 +67,7 @@ export default function DailyCheckInPage() {
 
         if (active) {
           setToday(localDate)
+          setTimezone(profile.timezone)
           setGoals(goalData || [])
           if (goalData?.length) {
             setSelectedGoal(goalData[0].goal_id)
@@ -81,6 +86,88 @@ export default function DailyCheckInPage() {
       active = false
     }
   }, [])
+
+  useEffect(() => {
+    if (!selectedGoal || !today) return
+
+    let active = true
+
+    async function loadExistingCheckin() {
+      setLoadingCheckin(true)
+      setError('')
+      setStatus('success')
+      setUrgeLevel('')
+
+      try {
+        const { data, error: checkinError } = await supabase
+          .from('daily_checkins')
+          .select('status, urge_level')
+          .eq('goal_id', selectedGoal)
+          .eq('checkin_date', today)
+          .maybeSingle()
+
+        if (checkinError) throw checkinError
+
+        if (active && data) {
+          setStatus(data.status)
+          setUrgeLevel(
+            data.urge_level === null ? '' : String(data.urge_level)
+          )
+        }
+      } catch (err) {
+        if (active) setError(err.message)
+      } finally {
+        if (active) setLoadingCheckin(false)
+      }
+    }
+
+    loadExistingCheckin()
+
+    return () => {
+      active = false
+    }
+  }, [selectedGoal, today])
+
+  async function handleCreateGoal(event) {
+    event.preventDefault()
+    setError('')
+    setMessage('')
+
+    const name = goalName.trim()
+    if (!name || name.length > 150) {
+      setError('Goal name must contain 1 to 150 characters.')
+      return
+    }
+
+    setCreatingGoal(true)
+    try {
+      const { data: authData, error: authError } =
+        await supabase.auth.getUser()
+
+      if (authError) throw authError
+      if (!authData.user) throw new Error('Please log in first.')
+
+      const { data, error: goalError } = await supabase
+        .from('recovery_goals')
+        .insert({
+          user_id: authData.user.id,
+          goal_name: name,
+        })
+        .select('goal_id, goal_name')
+        .single()
+
+      if (goalError) throw goalError
+
+      setGoals(previous => [...previous, data])
+      setSelectedGoal(data.goal_id)
+      setGoalName('')
+      setMessage('Recovery goal created successfully!')
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setCreatingGoal(false)
+    }
+  }
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -108,12 +195,13 @@ export default function DailyCheckInPage() {
     setSaving(true)
 
     try {
+      const saveDate = getLocalDate(timezone)
       const { error: saveError } = await supabase
         .from('daily_checkins')
         .upsert(
           {
             goal_id: selectedGoal,
-            checkin_date: today,
+            checkin_date: saveDate,
             status,
             urge_level: parsedUrge,
           },
@@ -122,6 +210,7 @@ export default function DailyCheckInPage() {
 
       if (saveError) throw saveError
 
+      setToday(saveDate)
       setMessage('Your daily check-in was saved successfully!')
     } catch (err) {
       setError(err.message)
@@ -140,6 +229,22 @@ export default function DailyCheckInPage() {
       <p>Track your recovery progress, one day at a time.</p>
 
       {error && <p role="alert">{error}</p>}
+
+      <form onSubmit={handleCreateGoal}>
+        <label htmlFor="new-goal">Create Recovery Goal</label>
+        <input
+          id="new-goal"
+          type="text"
+          maxLength={150}
+          value={goalName}
+          onChange={(event) => setGoalName(event.target.value)}
+          placeholder="Enter a recovery goal"
+          required
+        />
+        <button type="submit" disabled={creatingGoal}>
+          {creatingGoal ? 'Creating...' : 'Create Goal'}
+        </button>
+      </form>
 
       {goals.length === 0 ? (
         <p>No active recovery goals found.</p>
@@ -203,7 +308,7 @@ export default function DailyCheckInPage() {
             onChange={(event) => setUrgeLevel(event.target.value)}
           />
 
-          <button type="submit" disabled={saving}>
+          <button type="submit" disabled={saving || loadingCheckin}>
             {saving ? 'Saving...' : 'Save Daily Check-In'}
           </button>
         </form>

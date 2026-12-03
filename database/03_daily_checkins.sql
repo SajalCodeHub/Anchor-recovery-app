@@ -28,3 +28,24 @@ CREATE INDEX IF NOT EXISTS idx_daily_checkins_date
     ON public.daily_checkins USING btree
     (checkin_date ASC NULLS LAST)
 ;
+
+
+-- Automatically update the modification timestamp on check-in edits.
+CREATE OR REPLACE FUNCTION public.set_daily_checkin_updated_at()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+BEGIN
+    NEW.updated_at = CURRENT_TIMESTAMP;
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_daily_checkins_updated_at
+ON public.daily_checkins;
+
+CREATE TRIGGER trg_daily_checkins_updated_at
+BEFORE UPDATE ON public.daily_checkins
+FOR EACH ROW
+EXECUTE FUNCTION public.set_daily_checkin_updated_at();
