@@ -15,16 +15,30 @@ export default function ProfilePage({ session }) {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
+    let cancelled = false
     // RLS guarantees these queries can only ever return this user's own rows.
-    Promise.all([
-      supabase.from('profiles').select('*').maybeSingle(),
-      supabase.from('pseudonyms').select('*').maybeSingle(),
-    ]).then(([p, n]) => {
-      if (p.error || n.error) setMsg({ type: 'error', text: 'Could not load your profile. Refresh and try again.' })
-      setProfile(p.data); setPseudo(n.data)
-      setTimezone(p.data?.timezone || 'UTC'); setHandle(n.data?.handle || '')
+    async function load(retry = true) {
+      const [p, n] = await Promise.all([
+        supabase.from('profiles').select('*').maybeSingle(),
+        supabase.from('pseudonyms').select('*').maybeSingle(),
+      ])
+      if (cancelled) return
+      const failed = p.error || n.error
+      if (!failed && (!p.data || !n.data) && retry) {
+        // Account created before the signup trigger existed: create the missing rows.
+        const { error } = await supabase.rpc('ensure_profile')
+        if (!error) return load(false)
+      }
+      if (failed || !p.data || !n.data) {
+        setMsg({ type: 'error', text: 'Your profile could not be loaded. Refresh, or ask the team to check your account.' })
+      } else {
+        setProfile(p.data); setPseudo(n.data)
+        setTimezone(p.data.timezone || 'UTC'); setHandle(n.data.handle)
+      }
       setLoading(false)
-    })
+    }
+    load()
+    return () => { cancelled = true }
   }, [])
 
   async function saveProfile(e) {
@@ -61,7 +75,7 @@ export default function ProfilePage({ session }) {
     <main className="profile">
 
       <h1>Your profile</h1>
-      {loading ? <p>Loading…</p> : (
+      {loading ? <p>Loading…</p> : profile && pseudo ? (
         <>
           <form onSubmit={saveProfile}>
             <label>Email
@@ -90,7 +104,7 @@ export default function ProfilePage({ session }) {
             <button className="primary">Update password</button>
           </form>
         </>
-      )}
+      ) : null}
       {msg.text && <p className={`msg ${msg.type}`} role={msg.type === 'error' ? 'alert' : 'status'}>{msg.text}</p>}
     </main>
   )
