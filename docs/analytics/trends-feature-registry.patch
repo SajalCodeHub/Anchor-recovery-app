@@ -1,0 +1,16 @@
+diff --git a/anchor-app/src/features.jsx b/anchor-app/src/features.jsx
+index 47ea442..ef14556 100644
+--- a/anchor-app/src/features.jsx
++++ b/anchor-app/src/features.jsx
+@@ -1,3 +1,4 @@
++import AnalyticsPage from "./pages/AnalyticsPage.jsx"
+ // ONE PLACE TO PLUG IN YOUR SCREEN.
+ // Teammates: build your page component, import it here, and replace the
+ // Placeholder line for your feature. Your component receives { session }
+@@ -14,5 +15,5 @@ export const features = [
+   { id: 'feed', label: 'Community', // Role 5: read handles from pseudonym_directory
+     component: () => <Placeholder title="Community Feed" owner="Role 5" /> },
+   { id: 'analytics', label: 'Trends', // Role 3 (Sajal)
+-    component: () => <Placeholder title="Trends" owner="Role 3 (Sajal)" /> },
++    component: AnalyticsPage },
+ ]
