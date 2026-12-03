@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabaseClient'
 import AuthPage, { SetNewPassword } from './pages/AuthPage.jsx'
-import ProfilePage from './pages/ProfilePage.jsx'
+import Shell from './shell/Shell.jsx'
 
 export default function App() {
   const [session, setSession] = useState(null)
@@ -23,5 +23,5 @@ export default function App() {
   if (!ready) return <p className="loading">Loading…</p>
   if (recovering) return <SetNewPassword onDone={() => setRecovering(false)} />
   if (!session) return <AuthPage />
-  return <ProfilePage session={session} />
+  return <Shell session={session} />
 }

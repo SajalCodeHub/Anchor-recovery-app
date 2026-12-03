@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient'
-import { AnchorMark } from './AuthPage.jsx'
 
 const HANDLE_RE = /^[A-Za-z0-9_]{3,24}$/
 const zones = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : ['UTC']
@@ -60,10 +59,6 @@ export default function ProfilePage({ session }) {
 
   return (
     <main className="profile">
-      <header>
-        <div className="brand"><AnchorMark /> <span>Anchor</span></div>
-        <button className="link" onClick={() => supabase.auth.signOut()}>Log out</button>
-      </header>
 
       <h1>Your profile</h1>
       {loading ? <p>Loading…</p> : (
