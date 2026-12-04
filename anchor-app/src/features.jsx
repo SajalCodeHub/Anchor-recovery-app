@@ -3,6 +3,7 @@
 // Placeholder line for your feature. Your component receives { session }
 // (session.user.id is the logged-in user). Do not edit Shell.jsx.
 import Placeholder from './pages/Placeholder.jsx'
+
 import DailyCheckInPage from './pages/DailyCheckInPage.jsx'
 import StreakDashboardPage from './pages/StreakDashboardPage.jsx'
 
@@ -14,6 +15,7 @@ export const features = [
         <DailyCheckInPage />
       </div>
     ) },
+
   { id: 'panic', label: 'Panic Button', // Role 4 (Assan)
     component: () => <Placeholder title="Panic Button" owner="Role 4 (Assan)" /> },
   { id: 'journal', label: 'Journal', // Role 5
