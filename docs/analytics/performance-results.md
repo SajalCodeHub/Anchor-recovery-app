@@ -41,3 +41,9 @@ Each aggregation interval returned 300 check-ins, 275 successes, 25 relapses and
 The transaction was rolled back, restoring the original 180 check-ins and 60 panic events.
 
 These measurements represent local PostgreSQL execution times. They do not include network latency or browser rendering time.
+
+The larger synthetic workload included 90,000 generated check-ins
+and 30,000 generated panic events.
+
+The benchmark measures recovery and panic analytics. It does not
+establish journal stress query latency or concurrent-user capacity.

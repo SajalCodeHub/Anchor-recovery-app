@@ -2,58 +2,91 @@
 
 ## Architecture
 
-Role 3 maintains partitioned analytics projections of daily check-ins and panic events.
+Role 3 maintains partitioned analytics projections of daily check-ins and
+panic events. Journal stress analytics queries the original journal table
+directly without duplicating private journal content.
 
-Authoritative application records remain in public.daily_checkins and public.panic_events. Transactional triggers synchronize analytics facts with source inserts, updates and deletes.
+Authoritative application records remain in the source tables.
+Transactional triggers synchronize check-in and panic facts with source
+inserts, updates and deletes.
 
-The analytics schema contains monthly partitions for 2026 and 2027 and default partitions for dates outside that range.
+The analytics schema initially contains monthly partitions for 2026 and
+2027, together with default partitions.
 
 ## Database Installation
 
-Apply authentication, recovery goal, daily check-in and panic-event schemas before installing Role 3.
+Confirm the authentication, profile, recovery goal, daily check-in,
+panic-event and journal schemas before deployment.
 
-Execute the files in database/role3 in numerical order:
+Execute the Role 3 migrations in this order:
 
 1. 01_analytics_storage.sql
 2. 02_partition_maintenance.sql
 3. 03_analytics_trend_engine.sql
+4. 04_journal_stress_analytics.sql
 
-Apply these installation migrations only after reviewing the target database and confirming that the Role 3 storage schema has not already been installed.
+The storage installation creates new database objects and must not be
+rerun blindly against an existing installation.
 
-## Analytics API
+Review the deployment procedure in
+[deployment-runbook.md](../../docs/analytics/deployment-runbook.md).
 
-public.role3_recovery_trends accepts a recovery goal identifier, start date, exclusive end date, aggregation interval and an option to include all panic events owned by the authenticated user.
+## Analytics APIs
 
-Supported aggregation intervals are daily, weekly and monthly.
+The role3_recovery_trends function provides recovery success, relapse,
+urge intensity, positive-urge check-in counts, panic frequency,
+panic outcomes and previous-period changes.
 
-The API returns recovery success percentages, relapse percentages, urge intensity, urge frequency, panic-event outcomes and changes between consecutive periods.
+The role3_journal_stress function provides journal entry counts,
+recorded and missing stress measurement counts, average stress,
+minimum stress, maximum stress and previous-period stress changes.
 
-Future calendar dates and future panic timestamps are excluded.
+Both functions support daily, weekly and monthly aggregation.
 
+Date intervals have an inclusive start and exclusive end.
+Future dates are excluded using the user's profile timezone.
 Missing measurements remain distinct from recorded zero values.
 
-## Frontend Integration
+## Application Integration
 
-AnalyticsPage.jsx uses the shared Supabase client and authenticated session to load recovery goals and profile timezone settings.
+The authenticated Trends component is registered in
+anchor-app/src/features.jsx.
 
-The Trends component is located in anchor-app/src/pages/AnalyticsPage.jsx.
+The shared application retrieves actual database results through
+the authenticated Supabase client.
 
-After the app-shell branch has been incorporated, register AnalyticsPage in anchor-app/src/features.jsx by applying docs/analytics/trends-feature-registry.patch or making the equivalent change to the existing analytics entry.
+Recovery and journal analytics refresh independently on filter
+changes, manual refresh, browser focus and thirty-second polling.
 
-The standalone role3-dashboard application provides synthetic demonstration data.
+The default ninety-day range follows the user's local calendar date.
+Manually selected historical ranges remain fixed until reset.
+
+The integrated application contains no demonstration data fallback.
+The separate role3-dashboard application is retained for isolated
+development and regression testing.
 
 ## Security
 
-Private analytics tables are inaccessible to anonymous and authenticated API users. The public analytics RPC validates authenticated identity and goal ownership.
+Private analytics projections are inaccessible directly to
+application roles.
 
-Partition maintenance is restricted to authorized database administrators.
+The recovery analytics function verifies authentication and ownership
+before querying private projections.
+
+The journal stress function uses SECURITY INVOKER and the existing
+journal row-level security policies.
+
+Both public analytics functions restrict execution to authenticated
+users. Partition maintenance is restricted to database administrators.
 
 ## Validation
 
-Local deployment testing verified 52 RLS-enabled analytics tables, 182 index entries, 50 leaf partitions and exact synchronization of 240 source records.
+Local testing verified transactional synchronization, partition
+maintenance, aggregation, stress calculations and ownership restrictions.
 
-Performance measurements are documented in docs/analytics/performance-results.md.
+Performance measurements and regression evidence are documented under
+docs/analytics.
 
-Stress analytics require an explicitly recorded stress measurement. The existing urge-level measurement is not treated as an independent stress score.
-
-Shared Supabase deployment requires the final team schema and authorized project access.
+Live Supabase deployment and authenticated application acceptance
+testing require the final shared database schema and coordinated
+deployment authorization.

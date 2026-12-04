@@ -7,50 +7,61 @@
 - Restricted analytics storage
 - Monthly partition maintenance
 - Daily, weekly and monthly recovery trends
-- Relapse and urge analytics
-- Panic-event outcome analysis
-- Authenticated analytics retrieval
-- React recovery dashboard
+- Recovery success and relapse analytics
+- Check-in and panic urge intensity
+- Counts of check-ins with positive urge levels
+- Panic-event frequency and outcomes
+- Journal stress measurements and trends
+- Authenticated Trends dashboard
+- Independent automatic analytics refresh
 
 ## Verification
 
-SQL regression scripts cover synchronization, authorization,
+Local SQL regression scripts cover synchronization, authorization,
 cascade operations, rollback, partition routing, aggregation,
-time-zone boundaries and invalid parameters.
+timezone boundaries and invalid parameters.
 
-The frontend regression tests cover aggregate totals, missing values,
-RPC parameter mapping and error handling.
+The journal integration test uses the original journal schema and
+RLS definitions.
 
-The standalone dashboard uses synthetic records obtained from
-the local database rather than fabricated analytics responses.
+Journal testing verifies stress calculations, missing values,
+goal-specific and user-wide results, updates, deletions and
+ownership restrictions.
+
+The standalone frontend regression suite verifies aggregate totals,
+missing values, RPC parameter mapping and error handling.
+
+The integrated frontend has been registered in the shared application.
+The standalone synthetic demonstration dataset is not imported by
+the integrated frontend.
 
 ## Deployment
 
-The existing migration files are intended for local development.
-Production deployment requires reconciliation with the team's schema,
-migration order and database ownership.
+The Role 3 installation consists of four SQL migrations.
 
-The dashboard component is designed for integration with the
-authenticated application frontend.
+Shared deployment requires compatible authentication, recovery,
+panic-event and journal schemas.
 
-Journal-based stress metrics require the journal schema and a verified
-stress measurement definition.
+The deployment runbook defines installation order, verification,
+recovery precautions and acceptance criteria.
 
-Database-level authentication tests simulate user identities.
-Actual Supabase API authentication must be verified separately.
+Local database authentication tests simulate user identities.
+Actual Supabase authentication and complete browser behavior
+require separate live acceptance testing.
 
 ## Maintenance
 
-Future monthly partitions can be created with the administrator-only
+Future monthly partitions can be created using the administrator-only
 partition maintenance function.
 
 Occupied default partitions require a separate data relocation
 procedure before the corresponding monthly partition is created.
 
+Automatic maintenance scheduling is not implemented.
+
 ## Performance
 
-The partition benchmarks compare equivalent synthetic datasets.
+Local benchmarks use equivalent synthetic workloads.
 
-The API performance script measures local analytics execution over
-multiple aggregation intervals. These measurements are not
-production-scale load tests.
+Measured database execution times do not include network transfer,
+browser rendering or production concurrent-user load.

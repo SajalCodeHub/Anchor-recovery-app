@@ -1,3 +1,4 @@
+import AnalyticsPage from './pages/AnalyticsPage.jsx'
 // ONE PLACE TO PLUG IN YOUR SCREEN.
 // Teammates: build your page component, import it here, and replace the
 // Placeholder line for your feature. Your component receives { session }
@@ -13,6 +14,5 @@ export const features = [
     component: () => <Placeholder title="Journal" owner="Role 5" /> },
   { id: 'feed', label: 'Community', // Role 5: read handles from pseudonym_directory
     component: () => <Placeholder title="Community Feed" owner="Role 5" /> },
-  { id: 'analytics', label: 'Trends', // Role 3 (Sajal)
-    component: () => <Placeholder title="Trends" owner="Role 3 (Sajal)" /> },
+  { id: 'analytics', label: 'Trends', component: AnalyticsPage },
 ]

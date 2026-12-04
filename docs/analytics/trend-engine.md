@@ -1,17 +1,6 @@
-# ANCHOR - Time-Series Analytics and Trend Engine
+# Time-Series Trend Engine
 
-Author: Sajal Bhattarai
-
-## Architecture
-
-The original daily_checkins and panic_events tables remain
-authoritative. Transactional synchronization triggers maintain
-private partitioned analytics tables.
-
-The analytics API verifies the authenticated user's recovery goal
-ownership before accessing private analytics records.
-
-## API
+## Recovery Analytics API
 
 Function: public.role3_recovery_trends
 
@@ -20,80 +9,115 @@ Parameters:
 - p_goal_id: recovery goal UUID
 - p_start_date: inclusive starting date
 - p_end_date: exclusive ending date
-- p_granularity: daily, weekly, or monthly
-- p_all_user_panic: false for goal-specific panic events;
-  true for all panic events belonging to the authenticated user
+- p_granularity: daily, weekly or monthly
+- p_all_user_panic: include all panic events owned by the user
+  instead of only events associated with the selected goal
 
-The requested date range is limited to 731 days.
-
-## Metrics
+## Recovery Metrics
 
 - Recorded, successful and relapse check-ins
 - Recorded success and relapse percentages
 - Unrecorded calendar dates
 - Recorded, missing and positive check-in urge values
 - Average check-in urge intensity
-- Panic-event counts
+- Panic-event frequency
 - Panic-event urge recordings and intensity
 - Resolved, still struggling and contacted support outcomes
 - Missing panic outcomes
 - Previous-period percentage-point and urge changes
 - Previous-period panic-event count changes
 
-Missing values are not interpreted as zero or relapse.
-Percentages and averages without observations return NULL.
+A positive-urge check-in is a recorded check-in with an urge level
+greater than zero. This metric does not count individual urge
+episodes experienced between check-ins.
 
-Unrecorded days represent dates within the requested interval
-without a check-in, including dates before a goal began or
-future dates if requested. They are not adherence failures.
+## Journal Stress API
+
+Function: public.role3_journal_stress
+
+Parameters:
+
+- p_goal_id: recovery goal UUID
+- p_start_date: inclusive starting date
+- p_end_date: exclusive ending date
+- p_granularity: daily, weekly or monthly
+- p_all_user_journal: include all journal entries owned by the user
+  instead of only entries associated with the selected goal
+
+## Journal Metrics
+
+- Journal entry counts
+- Recorded stress measurement counts
+- Missing stress measurement counts
+- Average stress level
+- Minimum and maximum stress levels
+- Previous-period average stress changes
+
+Stress levels are recorded on a zero-to-ten scale.
+
+Missing measurements are excluded from averages and are not
+interpreted as zero.
+
+User-wide journal scope includes unlinked journal entries belonging
+to the authenticated user.
+
+## Calendar Boundaries
+
+Both APIs support date ranges of up to 731 days within the supported
+calendar boundaries of January 1, 2000 and January 1, 2100.
+
+The requested exclusive end date is limited to the user's current
+local date plus one day.
+
+Future-only intervals return no observations.
+
+Unrecorded days represent calendar dates within the returned
+interval without a check-in, including dates before a goal began.
+They are not adherence failures or relapses.
 
 Weekly aggregation uses Monday-start calendar weeks.
+
 Monthly aggregation uses calendar months.
+
 Partial boundary periods are clipped to the requested interval.
 
-Panic events are grouped using the selected recovery goal's
-configured time zone, including when all-user panic scope is used.
+Panic timestamps are grouped using the authenticated user's profile
+timezone. Future panic timestamps are excluded.
 
-Trend comparisons use the immediately preceding returned bucket.
+Trend comparisons use the immediately preceding returned period.
 Partial periods may not be directly comparable with full periods.
 
 ## Security
 
-The analytics API is a SECURITY DEFINER function with an empty
-search path, explicit authentication and goal ownership checks.
+The recovery API is a SECURITY DEFINER function with an empty search
+path and explicit authentication and ownership checks.
 
-Application roles cannot access the private analytics tables
-directly. Anonymous API execution is denied.
+The journal API uses SECURITY INVOKER with an empty search path and
+the journal table's existing RLS policies.
 
-The local function owner is anchor_dev. Production deployment
-requires a separate ownership, privilege and security review.
+Both APIs restrict application execution to authenticated users.
+
+Private analytics projections cannot be queried directly by
+application roles.
 
 ## Partition Maintenance
 
-Monthly partitions can be created using the administrator-only
-role3_analytics.ensure_monthly_partitions(date) function.
+The administrator-only
+role3_analytics.ensure_monthly_partitions(date) function supports
+future monthly partition creation.
 
-Occupied default partitions are protected against unsafe
-partition creation. Automatic scheduling and default-record
-relocation are not implemented.
+Occupied default partitions are protected against unsafe creation
+of overlapping partitions.
 
-## Verification
+Automatic scheduling and default-record relocation are not implemented.
 
-The SQL regression tests cover reference calculations,
-daily and weekly buckets, time-zone aggregation, permissions,
-cross-user isolation, invalid parameters, missing values,
-trend comparisons and exclusive date boundaries.
+## Validation
 
-Temporary test records are rolled back. Exact source data
-preservation and synchronized projections are checked.
+Local database regression testing covers aggregation, ownership,
+permissions, invalid parameters, date boundaries and missing values.
 
-## Remaining Integration
+The journal integration suite verifies actual table writes and
+subsequent stress calculations inside a rollback-protected transaction.
 
-- Verify journal schema and implement stress analytics.
-- Integrate the analytics API into the team's frontend.
-- Validate API access through actual Supabase/PostgREST.
-- Benchmark the complete analytics API.
-- Review production migration compatibility and ownership.
-- Coordinate deployment and pull request with the team.
-
-Local development only. No live deployment is implied.
+Shared Supabase authentication and browser acceptance testing are
+separate deployment requirements.

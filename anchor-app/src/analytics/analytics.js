@@ -32,6 +32,31 @@ export function formatMetric(value, suffix = "") {
     : `${Number(value).toFixed(2)}${suffix}`;
 }
 
+export function validateAnalyticsOptions(options) {
+  const { goalId, startDate, endDate, granularity } = options;
+  const validDate = value => {
+    if (typeof value !== "string" ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+
+    const parsed = new Date(`${value}T00:00:00Z`);
+
+    return Number.isFinite(parsed.getTime()) &&
+      parsed.toISOString().slice(0, 10) === value;
+  };
+
+  if (!goalId || !validDate(startDate) || !validDate(endDate) ||
+      endDate <= startDate ||
+      startDate < "2000-01-01" ||
+      endDate > "2100-01-01" ||
+      (Date.parse(endDate) - Date.parse(startDate)) / 86400000 > 731) {
+    throw new Error("Select a valid goal and date range of up to 731 days.");
+  }
+
+  if (!["daily", "weekly", "monthly"].includes(granularity)) {
+    throw new Error("Invalid time interval.");
+  }
+}
+
 export async function loadTrends(client, options) {
   const {
     goalId,
@@ -41,15 +66,9 @@ export async function loadTrends(client, options) {
     allPanic = false
   } = options;
 
-  if (!goalId || !startDate || !endDate || endDate <= startDate) {
-    throw new Error("Select a valid goal and date range.");
-  }
+  validateAnalyticsOptions(options);
 
-  if (!["daily", "weekly", "monthly"].includes(granularity)) {
-    throw new Error("Invalid time interval.");
-  }
-
-  const { data, error } = await client.rpc(
+  const request = client.rpc(
     "role3_recovery_trends",
     {
       p_goal_id: goalId,
@@ -60,8 +79,46 @@ export async function loadTrends(client, options) {
     }
   );
 
+  const { data, error } = await (
+    options.signal ? request.abortSignal(options.signal) : request
+  );
+
   if (error) throw new Error(error.message);
   if (!Array.isArray(data)) throw new Error("Invalid analytics response.");
+
+  return data;
+}
+
+
+export async function loadStressTrends(client, options) {
+  validateAnalyticsOptions(options);
+  const {
+    goalId,
+    startDate,
+    endDate,
+    granularity,
+    allJournal = false
+  } = options;
+
+  const request = client.rpc(
+    "role3_journal_stress",
+    {
+      p_goal_id: goalId,
+      p_start_date: startDate,
+      p_end_date: endDate,
+      p_granularity: granularity,
+      p_all_user_journal: Boolean(allJournal)
+    }
+  );
+
+  const { data, error } = await (
+    options.signal ? request.abortSignal(options.signal) : request
+  );
+
+  if (error) throw new Error(error.message);
+  if (!Array.isArray(data)) {
+    throw new Error("Invalid stress analytics response.");
+  }
 
   return data;
 }

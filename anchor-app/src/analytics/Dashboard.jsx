@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { summarize, formatMetric, loadTrends } from "./analytics.js";
-import demo from "./demo.json";
+import { summarize, formatMetric, loadTrends, loadStressTrends } from "./analytics.js";
 import "./styles.css";
 
 function Metric({ label, value, detail }) {
@@ -191,6 +190,102 @@ function defaultDateRange(timezone) {
   };
 }
 
+function useAnalyticsRequest({
+  client, userId, goalId, startDate, endDate,
+  interval, scope, loader, refresh
+}) {
+  const key = JSON.stringify([
+    userId, goalId, startDate, endDate, interval, scope
+  ]);
+
+  const [state, setState] = useState(null);
+
+  useEffect(() => {
+    if (!client || !userId || !goalId) return;
+
+    let cancelled = false;
+    let running = false;
+    let controller = null;
+    let timeout = null;
+
+    async function run() {
+      if (cancelled || running) return;
+
+      running = true;
+      controller = new AbortController();
+      timeout = window.setTimeout(() => controller.abort(), 15000);
+
+      setState(previous => ({
+        key,
+        rows: previous?.key === key ? previous.rows : null,
+        error: "",
+        loading: true
+      }));
+
+      try {
+        const rows = await loader(client, {
+          goalId,
+          startDate,
+          endDate,
+          granularity: interval,
+          allPanic: scope,
+          allJournal: scope,
+          signal: controller.signal
+        });
+
+        if (!cancelled) {
+          setState({ key, rows, error: "", loading: false });
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setState({
+            key,
+            rows: null,
+            error: controller.signal.aborted
+              ? "The analytics request timed out. Please refresh."
+              : error.message || "Unable to load analytics.",
+            loading: false
+          });
+        }
+      } finally {
+        running = false;
+        window.clearTimeout(timeout);
+      }
+    }
+
+    function refreshVisible() {
+      if (document.visibilityState === "visible") run();
+    }
+
+    run();
+
+    const timer = window.setInterval(refreshVisible, 30000);
+
+    window.addEventListener("focus", refreshVisible);
+    document.addEventListener("visibilitychange", refreshVisible);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      window.clearTimeout(timeout);
+      controller?.abort();
+      window.removeEventListener("focus", refreshVisible);
+      document.removeEventListener("visibilitychange", refreshVisible);
+    };
+  }, [
+    client, userId, goalId, startDate, endDate,
+    interval, scope, loader, refresh, key
+  ]);
+
+  return state?.key === key
+    ? state
+    : {
+        rows: null,
+        error: "",
+        loading: Boolean(client && userId && goalId)
+      };
+}
+
 export default function Dashboard({
   client = null,
   goals = [],
@@ -202,50 +297,81 @@ export default function Dashboard({
   const [goalId, setGoalId] = useState(initialGoal);
   const [startDate, setStartDate] = useState(() => defaultDateRange(timezone).start);
   const [endDate, setEndDate] = useState(() => defaultDateRange(timezone).end);
+  const [followToday, setFollowToday] = useState(true);
   const [allPanic, setAllPanic] = useState(false);
-  const [result, setResult] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [allJournal, setAllJournal] = useState(false);
+  const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
-    setResult(null);
-    setError("");
     setGoalId(initialGoal);
-  }, [client, userId, initialGoal]);
+  }, [initialGoal]);
 
-  const rows = client
-    ? (result && result.userId === userId ? result.rows : [])
-    : demo[interval];
+  useEffect(() => {
+    if (!followToday) return;
+
+    function updateRange() {
+      const range = defaultDateRange(timezone);
+      setStartDate(range.start);
+      setEndDate(range.end);
+    }
+
+    updateRange();
+
+    const timer = window.setInterval(updateRange, 30000);
+    window.addEventListener("focus", updateRange);
+    document.addEventListener("visibilitychange", updateRange);
+
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", updateRange);
+      document.removeEventListener("visibilitychange", updateRange);
+    };
+  }, [timezone, followToday]);
+
+  const recovery = useAnalyticsRequest({
+    client, userId, goalId, startDate, endDate,
+    interval, scope: allPanic, loader: loadTrends, refresh
+  });
+
+  const stress = useAnalyticsRequest({
+    client, userId, goalId, startDate, endDate,
+    interval, scope: allJournal, loader: loadStressTrends, refresh
+  });
+
+  const activeResult = recovery.rows !== null;
+  const loading = recovery.loading;
+  const error = recovery.error;
+  const stressError = stress.error;
+
+  const stressByPeriod = new Map(
+    (stress.rows ?? []).map(row => [
+      `${row.period_start}|${row.period_end_exclusive}`, row
+    ])
+  );
+
+  const rows = (recovery.rows ?? []).map(row => ({
+    ...row,
+    ...stressByPeriod.get(
+      `${row.period_start}|${row.period_end_exclusive}`
+    )
+  }));
 
   const totals = summarize(rows);
 
-  async function submit(event) {
+  const rangeLabel = rows.length
+    ? `${interval} | ${rows[0].period_start} to ${rows[rows.length - 1].period_end_exclusive} (exclusive)`
+    : "No observations for this date range.";
+
+  function submit(event) {
     event.preventDefault();
-    setResult(null);
-    setError("");
-    setLoading(true);
+    setRefresh(previous => previous + 1);
+  }
 
-    try {
-      if (!userId) throw new Error("Sign in to view recovery trends.");
-
-      const data = await loadTrends(client, {
-        goalId,
-        startDate,
-        endDate,
-        granularity: interval,
-        allPanic
-      });
-
-      setResult({
-        userId,
-        rows: data,
-        label: `${interval} | ${startDate} to ${endDate} (exclusive)`
-      });
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
+  function resetDateRange() {
+    const range = defaultDateRange(timezone);
+    setStartDate(range.start);
+    setEndDate(range.end);
+    setFollowToday(true);
   }
 
   return (
@@ -254,8 +380,8 @@ export default function Dashboard({
         <div className="anchor-brand">ANCHOR</div>
         <p className="anchor-eyebrow">RECOVERY INSIGHTS</p>
         <h1>Your recovery, over time.</h1>
-        <p>Explore recovery history, urge patterns and panic-event trends.</p>
-        {!client && <span className="anchor-demo">Synthetic demonstration data</span>}
+        <p>Explore recovery history, urge patterns, panic events and journal stress.</p>
+
       </header>
 
       <form className="anchor-filters" onSubmit={submit}>
@@ -276,19 +402,25 @@ export default function Dashboard({
             <label>
               Start date
               <input type="date" value={startDate}
-                onChange={e => setStartDate(e.target.value)} required />
+                onChange={e => { setFollowToday(false); setStartDate(e.target.value); }} required />
             </label>
 
             <label>
               End date (exclusive)
               <input type="date" value={endDate}
-                onChange={e => setEndDate(e.target.value)} required />
+                onChange={e => { setFollowToday(false); setEndDate(e.target.value); }} required />
             </label>
 
             <label className="anchor-checkbox">
               <input type="checkbox" checked={allPanic}
                 onChange={e => setAllPanic(e.target.checked)} />
               Include all my panic events
+            </label>
+
+            <label className="anchor-checkbox">
+              <input type="checkbox" checked={allJournal}
+                onChange={e => setAllJournal(e.target.checked)} />
+              Include all my journal entries
             </label>
           </>
         )}
@@ -303,20 +435,24 @@ export default function Dashboard({
         </label>
 
         {client && (
+          <>
+          <button type="button" onClick={resetDateRange}>Last 90 days</button>
           <button type="submit" disabled={loading}>
-            {loading ? "Loading..." : "Load analytics"}
+            {loading ? "Loading..." : "Refresh analytics"}
           </button>
+          </>
         )}
       </form>
 
       <p className="anchor-range">
         {client
-          ? result && result.userId === userId
-            ? result.label
+          ? activeResult
+            ? rangeLabel
             : "Select a recovery goal and date range."
-          : "September 1 - November 29, 2026"}
+          : "Sign in to view recovery trends."}
       </p>
 
+      {loading && <p role="status">Updating recovery trends...</p>}
       {error && <p className="anchor-error" role="alert">{error}</p>}
 
       <div className="anchor-metrics">
@@ -327,18 +463,18 @@ export default function Dashboard({
         />
         <Metric
           label="Successful check-ins"
-          value={client && !result ? "N/A" : totals.successes}
+          value={client && !activeResult ? "N/A" : totals.successes}
           detail="Recorded successes"
         />
         <Metric
           label="Relapse check-ins"
-          value={client && !result ? "N/A" : totals.relapses}
+          value={client && !activeResult ? "N/A" : totals.relapses}
           detail="Recorded relapse events"
         />
         <Metric
           label="Panic events"
-          value={client && !result ? "N/A" : totals.panic}
-          detail={client && !result ? "Load analytics first" : `${totals.resolved} resolved`}
+          value={client && !activeResult ? "N/A" : totals.panic}
+          detail={client && !activeResult ? "Awaiting analytics" : `${totals.resolved} resolved`}
         />
       </div>
 
@@ -366,7 +502,7 @@ export default function Dashboard({
           color="#5c72aa"
         />
         <TrendChart
-          title="Urge frequency"
+          title="Check-ins with positive urge levels"
           rows={rows}
           field="positive_urge_checkins"
           maximum={Math.max(1, ...rows.map(row => Number(row.positive_urge_checkins ?? 0)))}
@@ -379,12 +515,33 @@ export default function Dashboard({
           maximum={Math.max(1, ...rows.map(row => Number(row.panic_events ?? 0)))}
           color="#b27838"
         />
+        {client && (
+          stressError || stress.rows === null ? (
+            <section className="anchor-panel">
+              <h2>Journal stress levels</h2>
+              <p role="status">
+                {stressError
+                  ? "Journal stress analytics is currently unavailable."
+                  : "Loading journal stress levels..."}
+              </p>
+            </section>
+          ) : (
+            <TrendChart
+              title="Journal stress levels"
+              rows={stress.rows}
+              field="average_stress"
+              maximum={10}
+              color="#8864a0"
+            />
+          )
+        )}
+
         <PanicOutcomes rows={rows} />
       </div>
 
       <section className="anchor-panel">
         <h2>Recovery history</h2>
-        <p>{client && !result ? "Load analytics to view recovery history." : `${totals.missing} unrecorded calendar dates. Missing check-ins are not classified as relapses.`}</p>
+        <p>{client && !activeResult ? "Recovery history is not available yet." : `${totals.missing} unrecorded calendar dates. Missing check-ins are not classified as relapses.`}</p>
 
         <div className="anchor-table-wrap">
           <table>
@@ -395,9 +552,12 @@ export default function Dashboard({
                 <th>Successes</th>
                 <th>Relapses</th>
                 <th>Success rate</th>
-                <th>Positive urges</th>
+                <th>Check-ins with urges</th>
                 <th>Average urge</th>
                 <th>Panic events</th>
+                {client && <th>Journal entries</th>}
+                {client && <th>Average stress</th>}
+                {client && <th>Stress range</th>}
               </tr>
             </thead>
             <tbody>
@@ -411,6 +571,15 @@ export default function Dashboard({
                   <td>{row.positive_urge_checkins}</td>
                   <td>{formatMetric(row.average_checkin_urge)}</td>
                   <td>{row.panic_events}</td>
+                  {client && <td>{row.journal_entries ?? "Unavailable"}</td>}
+                  {client && <td>{row.journal_entries == null ? "Unavailable" : formatMetric(row.average_stress)}</td>}
+                  {client && (
+                    <td>
+                      {row.journal_entries == null ? "Unavailable" : row.minimum_stress == null
+                        ? "Not recorded"
+                        : `${row.minimum_stress} - ${row.maximum_stress}`}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
