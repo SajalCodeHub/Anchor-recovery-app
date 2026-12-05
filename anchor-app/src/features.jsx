@@ -6,9 +6,18 @@ import Placeholder from './pages/Placeholder.jsx'
 import PanicButton from './panic-button/PanicButton.tsx'
 import { supabase } from './supabaseClient.js'
 
+import DailyCheckInPage from './pages/DailyCheckInPage.jsx'
+import StreakDashboardPage from './pages/StreakDashboardPage.jsx'
+
 export const features = [
   { id: 'dashboard', label: 'Dashboard', // Role 2 (Sahar): streaks and daily check-ins
-    component: () => <Placeholder title="Dashboard" owner="Role 2 (Sahar)" /> },
+    component: () => (
+      <div>
+        <StreakDashboardPage />
+        <DailyCheckInPage />
+      </div>
+    ) },
+
   { id: 'panic', label: 'Panic Button', // Role 4 (Assan)
     component: () => <PanicButton supabase={supabase} /> },
   { id: 'journal', label: 'Journal', // Role 5
