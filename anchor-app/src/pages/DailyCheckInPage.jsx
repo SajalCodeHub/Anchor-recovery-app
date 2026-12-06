@@ -162,6 +162,7 @@ export default function DailyCheckInPage() {
       setSelectedGoal(data.goal_id)
       setGoalName('')
       setMessage('Recovery goal created successfully!')
+      window.dispatchEvent(new Event('role2:streaks-changed'))
     } catch (err) {
       setError(err.message)
     } finally {
@@ -212,6 +213,7 @@ export default function DailyCheckInPage() {
 
       setToday(saveDate)
       setMessage('Your daily check-in was saved successfully!')
+      window.dispatchEvent(new Event('role2:streaks-changed'))
     } catch (err) {
       setError(err.message)
     } finally {
