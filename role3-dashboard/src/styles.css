@@ -1,0 +1,267 @@
+.anchor-analytics {
+  box-sizing: border-box;
+  font-family: Arial, Helvetica, sans-serif;
+  color: #193c35;
+  max-width: 1440px;
+  margin: auto;
+  padding: 28px;
+}
+
+.anchor-analytics * {
+  box-sizing: border-box;
+}
+
+.anchor-hero {
+  padding: 35px;
+  background: #102b29;
+  color: white;
+  border-radius: 18px;
+  margin-bottom: 20px;
+}
+
+.anchor-brand {
+  font-weight: bold;
+  letter-spacing: 5px;
+  font-size: 19px;
+  margin-bottom: 28px;
+}
+
+.anchor-eyebrow {
+  color: #a8cfc4;
+  font-size: 11px;
+  letter-spacing: 3px;
+}
+
+.anchor-hero h1 {
+  font-size: clamp(27px, 5vw, 46px);
+  letter-spacing: -1.5px;
+  margin: 12px 0;
+}
+
+.anchor-hero p {
+  line-height: 1.6;
+  color: #c9ded7;
+}
+
+.anchor-demo {
+  display: inline-block;
+  font-size: 12px;
+  border: 1px solid #8eaaa0;
+  padding: 8px 13px;
+  border-radius: 20px;
+}
+
+.anchor-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 15px;
+  padding: 18px;
+  background: white;
+  border: 1px solid #dce7df;
+  border-radius: 12px;
+}
+
+.anchor-filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 13px;
+}
+
+.anchor-filters input,
+.anchor-filters select,
+.anchor-filters button {
+  font: inherit;
+  padding: 10px 13px;
+  min-height: 40px;
+  border-radius: 7px;
+  border: 1px solid #cddad3;
+  background: white;
+  color: #193c35;
+}
+
+.anchor-filters button {
+  background: #247e72;
+  color: white;
+  cursor: pointer;
+}
+
+.anchor-filters button:disabled {
+  opacity: 0.6;
+}
+
+.anchor-filters .anchor-checkbox {
+  flex-direction: row;
+  align-items: center;
+}
+
+.anchor-range {
+  color: #62746e;
+  font-size: 13px;
+  margin: 18px 0;
+}
+
+.anchor-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.anchor-metric,
+.anchor-panel {
+  min-width: 0;
+  padding: 20px;
+  background: white;
+  border: 1px solid #dce7df;
+  border-radius: 13px;
+}
+
+.anchor-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.anchor-metric span {
+  font-size: 13px;
+}
+
+.anchor-metric strong {
+  font-size: 34px;
+  letter-spacing: -1px;
+}
+
+.anchor-metric small,
+.anchor-panel p {
+  color: #62746e;
+  line-height: 1.5;
+  font-size: 13px;
+}
+
+.anchor-charts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  margin-bottom: 18px;
+}
+
+.anchor-panel h2 {
+  font-size: 17px;
+  margin: 0 0 16px;
+}
+
+.anchor-panel svg {
+  width: 100%;
+  display: block;
+}
+
+.anchor-panel svg text {
+  fill: #62746e;
+}
+
+.anchor-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 11px;
+  margin-bottom: 14px;
+}
+
+.anchor-legend span {
+  padding: 5px 8px;
+  border-radius: 4px;
+}
+
+.anchor-legend span:nth-child(1) { background: #82bca9; }
+.anchor-legend span:nth-child(2) { background: #d9ac73; }
+.anchor-legend span:nth-child(3) { background: #8c9ecb; }
+.anchor-legend span:nth-child(4) { background: #c6cdca; }
+
+.anchor-outcomes {
+  max-height: 250px;
+  overflow-y: auto;
+}
+
+.anchor-outcome {
+  display: grid;
+  grid-template-columns: 85px 1fr 24px;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 12px;
+  font-size: 12px;
+}
+
+.anchor-bar {
+  display: flex;
+  height: 18px;
+  background: #eff4f0;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.anchor-table-wrap {
+  overflow-x: auto;
+}
+
+.anchor-table-wrap table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.anchor-table-wrap th,
+.anchor-table-wrap td {
+  padding: 13px 11px;
+  text-align: left;
+  border-bottom: 1px solid #e5ece7;
+}
+
+.anchor-table-wrap th {
+  background: #f6f8f6;
+  color: #62746e;
+  font-weight: normal;
+}
+
+.anchor-error {
+  background: #fff1f1;
+  color: #a12c2c;
+  padding: 12px;
+}
+
+.anchor-analytics footer {
+  padding: 28px;
+  text-align: center;
+  color: #62746e;
+  font-size: 12px;
+}
+
+@media (max-width: 900px) {
+  .anchor-metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .anchor-charts {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  .anchor-analytics {
+    padding: 12px;
+  }
+
+  .anchor-hero {
+    padding: 22px;
+  }
+
+  .anchor-metric {
+    padding: 14px;
+  }
+
+  .anchor-metric strong {
+    font-size: 25px;
+  }
+}
