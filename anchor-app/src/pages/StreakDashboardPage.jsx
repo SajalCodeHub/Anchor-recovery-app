@@ -39,8 +39,11 @@ export default function StreakDashboardPage() {
 
     loadStreaks()
 
+    window.addEventListener('role2:streaks-changed', loadStreaks)
+
     return () => {
       active = false
+      window.removeEventListener('role2:streaks-changed', loadStreaks)
     }
   }, [])
 
